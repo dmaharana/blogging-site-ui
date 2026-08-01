@@ -1,4 +1,4 @@
-import { BlogData, User } from '../types';
+import { BlogData, User, Course, Quiz, GamificationData, QuizSubmissionResponse, LessonCompleteResponse, Enrollment } from '../types';
 
 const API_BASE = '/api';
 
@@ -118,5 +118,71 @@ export async function revokeAppToken(): Promise<boolean> {
 export async function fetchAuditLogs(): Promise<AuditLog[]> {
   const res = await fetch(`${API_BASE}/audit-logs`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch audit logs');
+  return await res.json();
+}
+
+// --- LMS API Calls ---
+
+export async function fetchCourses(): Promise<Course[]> {
+  const res = await fetch(`${API_BASE}/courses`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch courses');
+  return await res.json();
+}
+
+export async function fetchCourseDetail(idOrSlug: string): Promise<{ course: Course; enrollment: Enrollment | null }> {
+  const res = await fetch(`${API_BASE}/courses/${idOrSlug}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch course details');
+  return await res.json();
+}
+
+export async function enrollCourse(courseId: string): Promise<Enrollment> {
+  const res = await fetch(`${API_BASE}/courses/enroll`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ course_id: courseId }),
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to enroll');
+  return data;
+}
+
+export async function completeLesson(lessonId: string): Promise<LessonCompleteResponse> {
+  const res = await fetch(`${API_BASE}/lessons/${lessonId}/complete`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to complete lesson');
+  return data;
+}
+
+export async function fetchQuiz(quizId: string): Promise<Quiz> {
+  const res = await fetch(`${API_BASE}/quizzes/${quizId}`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch quiz');
+  return await res.json();
+}
+
+export async function submitQuiz(quizId: string, answers: Record<string, string>): Promise<QuizSubmissionResponse> {
+  const res = await fetch(`${API_BASE}/quizzes/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quiz_id: quizId, answers }),
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to submit quiz');
+  return data;
+}
+
+export async function fetchGamificationData(): Promise<GamificationData> {
+  const res = await fetch(`${API_BASE}/user/gamification`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch user gamification data');
+  return await res.json();
+}
+
+export async function fetchLearningHistory(): Promise<{ history_logs: any[]; quiz_attempts: any[] }> {
+  const res = await fetch(`${API_BASE}/user/history`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch learning history');
   return await res.json();
 }

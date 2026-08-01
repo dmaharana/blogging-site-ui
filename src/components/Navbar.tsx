@@ -11,7 +11,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
-import { User } from '../types';
+import { User, UserBadge } from '../types';
+import { StreakBadgeWidget } from './StreakBadgeWidget';
 import {
   Search,
   LayoutGrid,
@@ -23,17 +24,22 @@ import {
   User as UserIcon,
   BookOpen,
   Activity,
-  ShieldCheck,
+  GraduationCap,
+  FileText,
+  History,
 } from 'lucide-react';
 
 interface NavbarProps {
   currentUser: User | null;
+  activeTab: 'lms' | 'blog' | 'history';
+  onTabChange: (tab: 'lms' | 'blog' | 'history') => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   viewMode: 'grid' | 'list';
   onViewModeChange: (mode: 'grid' | 'list') => void;
   scope: 'all' | 'mine';
   onScopeChange: (scope: 'all' | 'mine') => void;
+  userBadges?: UserBadge[];
   onOpenLogin: () => void;
   onOpenNewPost: () => void;
   onOpenMCPToken: () => void;
@@ -43,12 +49,15 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
+  activeTab,
+  onTabChange,
   searchQuery,
   onSearchChange,
   viewMode,
   onViewModeChange,
   scope,
   onScopeChange,
+  userBadges = [],
   onOpenLogin,
   onOpenNewPost,
   onOpenMCPToken,
@@ -58,81 +67,108 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Brand logo */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="p-2 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-emerald-500 text-white shadow-lg shadow-purple-500/20">
-            <BookOpen className="w-5 h-5" />
+        {/* Brand logo & Main Section Tabs */}
+        <div className="flex items-center gap-6 shrink-0">
+          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => onTabChange('lms')}>
+            <div className="p-2 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-emerald-500 text-white shadow-lg shadow-purple-500/20">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-foreground bg-gradient-to-r from-purple-300 via-white to-emerald-300 bg-clip-text text-transparent">
+                AGY Platform
+              </h1>
+              <span className="text-[10px] text-purple-300/80 block -mt-1 font-medium">
+                Gamified LMS & Engineering Blogs
+              </span>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-foreground bg-gradient-to-r from-foreground via-foreground to-muted-foreground bg-clip-text text-transparent">
-              AGY Blog Platform
-            </h1>
-            <span className="text-[10px] text-muted-foreground block -mt-1 font-medium">
-              Go • Bun • SQLite • Go MCP SDK
-            </span>
+
+          {/* Navigation Tabs */}
+          <div className="hidden md:flex items-center p-1 rounded-xl bg-muted/40 border border-border/50 text-xs">
+            <button
+              onClick={() => onTabChange('lms')}
+              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'lms'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5" /> LMS Courses
+            </button>
+
+            <button
+              onClick={() => onTabChange('blog')}
+              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'blog'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" /> Blog Feed
+            </button>
+
+            {currentUser && (
+              <button
+                onClick={() => onTabChange('history')}
+                className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all ${
+                  activeTab === 'history'
+                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <History className="w-3.5 h-3.5" /> My History & Badges
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Live Search Bar */}
-        <div className="flex-1 max-w-md mx-2 relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder="Filter blogs by keywords, titles, or tags..."
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="pl-9 h-9 text-xs bg-muted/40 border-border/50 focus:bg-background transition-colors rounded-xl"
-          />
+        {/* Gamification Widget or Search */}
+        <div className="flex-1 max-w-sm mx-2 flex justify-center">
+          {currentUser ? (
+            <StreakBadgeWidget
+              user={currentUser}
+              userBadges={userBadges}
+              onOpenDashboard={() => onTabChange('history')}
+            />
+          ) : (
+            <div className="w-full relative hidden sm:block">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Search blogs or courses..."
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                className="pl-9 h-9 text-xs bg-muted/40 border-border/50 rounded-xl"
+              />
+            </div>
+          )}
         </div>
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* View Mode Toggle */}
-          <div className="flex items-center p-1 rounded-xl bg-muted/50 border border-border/50">
-            <Button
-              variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-              size="icon"
-              className="h-7 w-7 rounded-lg text-xs"
-              onClick={() => onViewModeChange('grid')}
-              title="Card View"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </Button>
-            <Button
-              variant={viewMode === 'list' ? 'secondary' : 'ghost'}
-              size="icon"
-              className="h-7 w-7 rounded-lg text-xs"
-              onClick={() => onViewModeChange('list')}
-              title="List View"
-            >
-              <List className="w-3.5 h-3.5" />
-            </Button>
-          </div>
+          {activeTab === 'blog' && (
+            <div className="hidden sm:flex items-center p-1 rounded-xl bg-muted/50 border border-border/50">
+              <Button
+                variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
+                size="icon"
+                className="h-7 w-7 rounded-lg text-xs"
+                onClick={() => onViewModeChange('grid')}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                variant={viewMode === 'list' ? 'secondary' : 'ghost'}
+                size="icon"
+                className="h-7 w-7 rounded-lg text-xs"
+                onClick={() => onViewModeChange('list')}
+              >
+                <List className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          )}
 
           {/* Authenticated Controls */}
           {currentUser ? (
             <>
-              {/* Filter Scope Tabs */}
-              <div className="hidden sm:flex items-center p-1 rounded-xl bg-muted/50 border border-border/50 text-xs">
-                <button
-                  type="button"
-                  onClick={() => onScopeChange('all')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                    scope === 'all' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  All Blogs
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onScopeChange('mine')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                    scope === 'mine' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  My Posts
-                </button>
-              </div>
-
               {/* Audit Logs Button (For Admin) */}
               {currentUser.role === 'admin' && (
                 <Button
@@ -194,16 +230,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {currentUser.role === 'admin' && (
-                    <DropdownMenuItem onClick={onOpenAuditLogs} className="cursor-pointer text-xs gap-2">
-                      <Activity className="w-4 h-4 text-emerald-400" /> Audit Logs
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={onOpenMCPToken} className="cursor-pointer text-xs gap-2">
-                    <Cpu className="w-4 h-4 text-purple-400" /> MCP App Token
+                  <DropdownMenuItem onClick={() => onTabChange('lms')} className="cursor-pointer text-xs gap-2">
+                    <GraduationCap className="w-4 h-4 text-purple-400" /> LMS Courses
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={onOpenNewPost} className="cursor-pointer text-xs gap-2">
-                    <Plus className="w-4 h-4 text-primary" /> Create New Post
+                  <DropdownMenuItem onClick={() => onTabChange('history')} className="cursor-pointer text-xs gap-2">
+                    <History className="w-4 h-4 text-amber-400" /> Learning History
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onOpenMCPToken} className="cursor-pointer text-xs gap-2">
+                    <Cpu className="w-4 h-4 text-blue-400" /> MCP App Token
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={onLogout} className="cursor-pointer text-xs gap-2 text-destructive focus:text-destructive">
