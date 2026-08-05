@@ -5,13 +5,15 @@ import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
-import { createCourse, CreateCoursePayload } from '../lib/api';
-import { GraduationCap, Plus, Trash2, Sparkles, BookOpen, Video, FileText, Music, Image as ImageIcon } from 'lucide-react';
+import { Course } from '../types';
+import { createCourse, updateCourse, CreateCoursePayload, generateCourseWithAI } from '../lib/api';
+import { GraduationCap, Plus, Trash2, Sparkles, BookOpen, Video, FileText, Music, Image as ImageIcon, Loader2, Bot } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface CourseEditorModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  courseToEdit?: Course | null;
   onSuccess: () => void;
 }
 
@@ -35,6 +37,7 @@ const DEFAULT_CATEGORIES = ['Frontend', 'Backend', 'AI & ML', 'Cloud & DevOps', 
 export const CourseEditorModal: React.FC<CourseEditorModalProps> = ({
   open,
   onOpenChange,
+  courseToEdit,
   onSuccess,
 }) => {
   const [title, setTitle] = useState('');
@@ -59,6 +62,107 @@ export const CourseEditorModal: React.FC<CourseEditorModalProps> = ({
     },
   ]);
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiStyle, setAiStyle] = useState('gamified');
+
+  React.useEffect(() => {
+    if (courseToEdit) {
+      setTitle(courseToEdit.title || '');
+      setDescription(courseToEdit.description || '');
+      setThumbnailUrl(courseToEdit.thumbnail_url || '');
+
+      if (courseToEdit.category && DEFAULT_CATEGORIES.includes(courseToEdit.category)) {
+        setCategory(courseToEdit.category);
+        setCustomCategory('');
+      } else if (courseToEdit.category) {
+        setCategory('Other');
+        setCustomCategory(courseToEdit.category);
+      }
+
+      if (courseToEdit.modules && courseToEdit.modules.length > 0) {
+        setModules(
+          courseToEdit.modules.map((m) => ({
+            title: m.title || '',
+            description: m.description || '',
+            lessons: (m.lessons || []).map((l) => ({
+              title: l.title || '',
+              content_type: l.content_type || 'TEXT',
+              media_url: l.media_url || '',
+              content_markdown: l.content_markdown || '',
+              xp_reward: l.xp_reward || 50,
+              duration_minutes: l.duration_minutes || 10,
+            })),
+          }))
+        );
+      }
+    } else {
+      setTitle('');
+      setCategory('Frontend');
+      setCustomCategory('');
+      setThumbnailUrl('');
+      setDescription('');
+      setModules([
+        {
+          title: 'Module 1: Introduction',
+          description: 'Foundational concepts and overview',
+          lessons: [
+            {
+              title: 'Welcome & Overview',
+              content_type: 'TEXT',
+              media_url: '',
+              content_markdown: '# Welcome to the course!\n\nIn this lesson, you will learn the core concepts.',
+              xp_reward: 50,
+              duration_minutes: 10,
+            },
+          ],
+        },
+      ]);
+    }
+  }, [courseToEdit, open]);
+
+  const handleAIGenerateCourse = async () => {
+    const activeCategory = category === 'Other' ? customCategory : category;
+    if (!title.trim()) {
+      toast.error('Please enter a course title for AI generation');
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const res = await generateCourseWithAI({
+        title: title.trim(),
+        category: activeCategory || undefined,
+        description: description.trim() || undefined,
+        style: aiStyle,
+      });
+
+      if (res.title) setTitle(res.title);
+      if (res.description) setDescription(res.description);
+      if (res.thumbnail_url) setThumbnailUrl(res.thumbnail_url);
+
+      if (res.modules && res.modules.length > 0) {
+        const formattedModules: DraftModule[] = res.modules.map((m) => ({
+          title: m.title || 'Untitled Module',
+          description: m.description || '',
+          lessons: (m.lessons || []).map((l) => ({
+            title: l.title || 'Untitled Lesson',
+            content_type: (l.content_type as any) || 'TEXT',
+            media_url: l.media_url || '',
+            content_markdown: l.content_markdown || '# Lesson',
+            xp_reward: l.xp_reward || 50,
+            duration_minutes: l.duration_minutes || 10,
+          })),
+        }));
+        setModules(formattedModules);
+      }
+
+      toast.success('Course modules & lessons generated with AI!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to generate course with AI');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleAddModule = () => {
     setModules([
@@ -165,12 +269,17 @@ export const CourseEditorModal: React.FC<CourseEditorModalProps> = ({
         })),
       };
 
-      await createCourse(payload);
-      toast.success('Course created successfully! 🎉');
+      if (courseToEdit) {
+        await updateCourse(courseToEdit.id, payload);
+        toast.success('Course updated successfully! 🎉');
+      } else {
+        await createCourse(payload);
+        toast.success('Course created successfully! 🎉');
+      }
       onSuccess();
       onOpenChange(false);
     } catch (err: any) {
-      toast.error(err.message || 'Failed to create course');
+      toast.error(err.message || 'Failed to save course');
     } finally {
       setLoading(false);
     }
@@ -184,7 +293,7 @@ export const CourseEditorModal: React.FC<CourseEditorModalProps> = ({
             <div className="p-2 rounded-xl bg-purple-600/20 border border-purple-500/30 text-purple-400">
               <GraduationCap className="w-6 h-6" />
             </div>
-            Create New Training Course
+            {courseToEdit ? 'Edit Training Course' : 'Create New Training Course'}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             Build interactive, gamified training material with structured modules, rich markdown, video/audio content, and XP rewards.
@@ -194,9 +303,48 @@ export const CourseEditorModal: React.FC<CourseEditorModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-6 mt-4">
           {/* Main Course Info */}
           <div className="space-y-4 p-5 rounded-2xl bg-muted/30 border border-border/50">
-            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-purple-400" /> Course Details
-            </h3>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-purple-400" /> Course Details
+              </h3>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-muted-foreground font-medium">Style:</span>
+                <select
+                  value={aiStyle}
+                  onChange={(e) => setAiStyle(e.target.value)}
+                  className="h-8 px-2 text-[11px] font-semibold rounded-lg bg-card border border-purple-500/30 text-foreground focus:outline-none focus:ring-1 focus:ring-purple-500"
+                >
+                  <option value="gamified">🎮 Gamified & Narrative</option>
+                  <option value="professional">💼 Professional & Technical</option>
+                  <option value="tutorial">🛠️ Hands-on Tutorial</option>
+                  <option value="concise">⚡ Rapid Mastery</option>
+                </select>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleAIGenerateCourse}
+                  disabled={aiLoading}
+                  className="h-8 text-xs font-semibold gap-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-md shadow-purple-500/20"
+                >
+                  {aiLoading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Generating Course...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Generate / Update Course with AI</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Fill in Title, Category, and Description, then click <strong>Generate / Update Course with AI</strong> to automatically generate structured modules and lessons.
+            </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5 sm:col-span-2">

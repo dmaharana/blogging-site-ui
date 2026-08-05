@@ -7,8 +7,8 @@ import { Label } from './ui/label';
 import { Switch } from './ui/switch';
 import { Badge } from './ui/badge';
 import { BlogData } from '../types';
-import { createBlog, updateBlog } from '../lib/api';
-import { PenSquare, Eye, Sparkles, X, Globe, Lock } from 'lucide-react';
+import { createBlog, updateBlog, generateBlogWithAI } from '../lib/api';
+import { PenSquare, Eye, Sparkles, X, Globe, Lock, Loader2, Bot } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface BlogEditorModalProps {
@@ -26,11 +26,14 @@ export const BlogEditorModal: React.FC<BlogEditorModalProps> = ({
 }) => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [seedText, setSeedText] = useState('');
+  const [aiStyle, setAiStyle] = useState('professional');
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [isPublic, setIsPublic] = useState(true);
   const [previewMode, setPreviewMode] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
 
   useEffect(() => {
     if (blogToEdit) {
@@ -38,13 +41,41 @@ export const BlogEditorModal: React.FC<BlogEditorModalProps> = ({
       setContent(blogToEdit.content);
       setTags(blogToEdit.tags || []);
       setIsPublic(blogToEdit.is_public);
+      setSeedText('');
     } else {
       setTitle('');
       setContent('');
+      setSeedText('');
       setTags(['Tech', 'Guide']);
       setIsPublic(true);
     }
   }, [blogToEdit, open]);
+
+  const handleAIGenerate = async () => {
+    const promptSeed = seedText.trim() || title.trim();
+    if (!promptSeed) {
+      toast.error('Please enter a seed idea or post title for AI generation');
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const res = await generateBlogWithAI({
+        seed_text: promptSeed,
+        title: title.trim() || undefined,
+        current_content: content.trim() || undefined,
+        style: aiStyle,
+      });
+      if (res.title) setTitle(res.title);
+      if (res.content) setContent(res.content);
+      if (res.tags && res.tags.length > 0) setTags(res.tags);
+      toast.success(blogToEdit ? 'Blog post updated with AI!' : 'Blog post generated with AI!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to generate content with AI');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleAddTag = () => {
     const trimmed = tagInput.trim();
@@ -96,7 +127,7 @@ export const BlogEditorModal: React.FC<BlogEditorModalProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl border-border/40 bg-background/95 backdrop-blur-xl shadow-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+        <DialogHeader className="pr-8">
           <div className="flex items-center gap-2 mb-1">
             <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
               <PenSquare className="w-5 h-5" />
@@ -113,6 +144,59 @@ export const BlogEditorModal: React.FC<BlogEditorModalProps> = ({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+          {/* AI Content Generator Box */}
+          <div className="p-3.5 rounded-xl border border-primary/20 bg-primary/5 space-y-2.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <Bot className="w-4 h-4" />
+                <span>Generative AI Assistant</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-muted-foreground font-medium">Style:</span>
+                <select
+                  value={aiStyle}
+                  onChange={(e) => setAiStyle(e.target.value)}
+                  className="h-7 px-2 text-[11px] font-semibold rounded-lg bg-background border border-primary/30 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="professional">💼 Professional & Technical</option>
+                  <option value="gamified">🎮 Gamified & Narrative</option>
+                  <option value="tutorial">🛠️ Hands-on Tutorial</option>
+                  <option value="concise">⚡ Concise Cheat-Sheet</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Enter seed text / topic prompt (e.g., 'Go concurrency patterns')..."
+                value={seedText}
+                onChange={(e) => setSeedText(e.target.value)}
+                className="text-xs bg-background/80 h-9"
+              />
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleAIGenerate}
+                disabled={aiLoading}
+                className="h-9 text-xs font-semibold shrink-0 gap-1.5 bg-gradient-to-r from-primary to-primary/80"
+              >
+                {aiLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Generating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{blogToEdit ? 'Update with AI' : 'Generate with AI'}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Provide a seed idea or topic. Generative AI will generate or update your post title, markdown body, and tags automatically.
+            </p>
+          </div>
+
           {/* Title input */}
           <div>
             <Label className="text-xs font-semibold">Post Title</Label>

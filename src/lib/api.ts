@@ -154,6 +154,28 @@ export async function createCourse(payload: CreateCoursePayload): Promise<Course
   return data;
 }
 
+export async function updateCourse(courseId: string, payload: CreateCoursePayload): Promise<Course> {
+  const res = await fetch(`${API_BASE}/courses/${courseId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to update course');
+  return data;
+}
+
+export async function deleteCourse(courseId: string): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/courses/${courseId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to delete course');
+  return data.success;
+}
+
 export async function fetchCourses(): Promise<Course[]> {
   const res = await fetch(`${API_BASE}/courses`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch courses');
@@ -282,3 +304,84 @@ export async function fetchLearningHistory(): Promise<{ history_logs: any[]; qui
   if (!res.ok) throw new Error('Failed to fetch learning history');
   return await res.json();
 }
+
+// ----------------------------------------------------
+// AI Generative Content API Services
+// ----------------------------------------------------
+
+export interface AIGeneratedBlog {
+  title: string;
+  content: string;
+  tags: string[];
+}
+
+export interface AIGeneratedCourse {
+  title: string;
+  category: string;
+  description: string;
+  thumbnail_url?: string;
+  modules: Array<{
+    title: string;
+    description: string;
+    lessons: Array<{
+      title: string;
+      content_type: 'TEXT' | 'VIDEO' | 'AUDIO' | 'HYBRID';
+      media_url?: string;
+      content_markdown: string;
+      xp_reward: number;
+      duration_minutes: number;
+    }>;
+  }>;
+}
+
+export interface AIGeneratedQuiz {
+  title: string;
+  description: string;
+  passing_score: number;
+  xp_reward: number;
+  questions: Array<{
+    order: number;
+    prompt: string;
+    question_type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'ORDERING';
+    options: string[];
+    correct_answer: string;
+    explanation: string;
+  }>;
+}
+
+export async function generateBlogWithAI(data: { seed_text: string; title?: string; current_content?: string; style?: string }): Promise<AIGeneratedBlog> {
+  const res = await fetch(`${API_BASE}/ai/generate-blog`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+    credentials: 'include',
+  });
+  const responseData = await res.json();
+  if (!res.ok) throw new Error(responseData.error || 'Failed to generate blog with AI');
+  return responseData;
+}
+
+export async function generateCourseWithAI(data: { title: string; category?: string; description?: string; style?: string }): Promise<AIGeneratedCourse> {
+  const res = await fetch(`${API_BASE}/ai/generate-course`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+    credentials: 'include',
+  });
+  const responseData = await res.json();
+  if (!res.ok) throw new Error(responseData.error || 'Failed to generate course with AI');
+  return responseData;
+}
+
+export async function generateQuizWithAI(data: { title: string; description?: string; style?: string }): Promise<AIGeneratedQuiz> {
+  const res = await fetch(`${API_BASE}/ai/generate-quiz`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+    credentials: 'include',
+  });
+  const responseData = await res.json();
+  if (!res.ok) throw new Error(responseData.error || 'Failed to generate quiz with AI');
+  return responseData;
+}
+

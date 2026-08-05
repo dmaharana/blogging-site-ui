@@ -24,6 +24,7 @@ import {
   deleteBlog,
   logoutUser,
   fetchCourses,
+  deleteCourse,
   fetchGamificationData,
   fetchQuizzes,
   deleteQuiz,
@@ -77,6 +78,7 @@ export function App() {
   const [quizTargetCourseId, setQuizTargetCourseId] = useState('');
   const [quizTargetModuleId, setQuizTargetModuleId] = useState('');
   const [quizToEdit, setQuizToEdit] = useState<Quiz | null>(null);
+  const [courseToEdit, setCourseToEdit] = useState<Course | null>(null);
   const [blogToEdit, setBlogToEdit] = useState<BlogData | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [blogToView, setBlogToView] = useState<BlogData | null>(null);
@@ -185,7 +187,31 @@ export function App() {
       setLoginModalOpen(true);
       return;
     }
+    setCourseToEdit(null);
     setCourseModalOpen(true);
+  };
+
+  const handleOpenEditCourse = (course: Course) => {
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setCourseToEdit(course);
+    setCourseModalOpen(true);
+  };
+
+  const handleDeleteCourse = async (courseId: string) => {
+    if (!window.confirm('Are you sure you want to delete this course and all associated modules and lessons?')) return;
+    try {
+      await deleteCourse(courseId);
+      toast.success('Course deleted successfully');
+      if (selectedCourse?.id === courseId) {
+        setSelectedCourse(null);
+      }
+      loadCourses();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete course');
+    }
   };
 
   const handleOpenAddQuiz = (courseId: string, moduleId: string) => {
@@ -372,6 +398,8 @@ export function App() {
               }}
               onOpenAddQuiz={handleOpenAddQuiz}
               onOpenEditQuiz={handleOpenEditQuiz}
+              onOpenEditCourse={handleOpenEditCourse}
+              onDeleteCourse={handleDeleteCourse}
             />
           ) : (
             <CourseCatalog
@@ -380,6 +408,8 @@ export function App() {
               onSelectCourse={(course) => setSelectedCourse(course)}
               onOpenLogin={() => setLoginModalOpen(true)}
               onOpenNewCourse={handleOpenNewCourse}
+              onOpenEditCourse={handleOpenEditCourse}
+              onDeleteCourse={handleDeleteCourse}
             />
           )
         )}
@@ -517,6 +547,7 @@ export function App() {
       <CourseEditorModal
         open={courseModalOpen}
         onOpenChange={setCourseModalOpen}
+        courseToEdit={courseToEdit}
         onSuccess={loadCourses}
       />
 
@@ -526,7 +557,10 @@ export function App() {
         courseId={quizTargetCourseId}
         moduleId={quizTargetModuleId}
         quizToEdit={quizToEdit}
-        onSuccess={loadCourses}
+        onSuccess={() => {
+          loadCourses();
+          loadQuizzes();
+        }}
       />
 
       <BlogDetailModal

@@ -6,8 +6,8 @@ import { Textarea } from './ui/textarea';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { Quiz } from '../types';
-import { createQuiz, updateQuiz, fetchQuiz, CreateQuizPayload, QuizQuestionPayload } from '../lib/api';
-import { HelpCircle, Plus, Trash2, Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
+import { createQuiz, updateQuiz, fetchQuiz, CreateQuizPayload, QuizQuestionPayload, generateQuizWithAI } from '../lib/api';
+import { HelpCircle, Plus, Trash2, Sparkles, CheckCircle2, AlertCircle, Loader2, Bot } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface QuizEditorModalProps {
@@ -49,6 +49,46 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
     },
   ]);
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiStyle, setAiStyle] = useState('gamified');
+
+  const handleAIGenerateQuiz = async () => {
+    if (!title.trim()) {
+      toast.error('Please enter a quiz title for AI generation');
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const res = await generateQuizWithAI({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        style: aiStyle,
+      });
+
+      if (res.title) setTitle(res.title);
+      if (res.description) setDescription(res.description);
+      if (res.passing_score) setPassingScore(res.passing_score);
+      if (res.xp_reward) setXpReward(res.xp_reward);
+
+      if (res.questions && res.questions.length > 0) {
+        const formattedQuestions: DraftQuestion[] = res.questions.map((q) => ({
+          prompt: q.prompt || 'Question Prompt',
+          question_type: q.question_type || 'MULTIPLE_CHOICE',
+          options: q.options && q.options.length > 0 ? q.options : ['Option 1', 'Option 2'],
+          correct_answer: q.correct_answer || (q.options ? q.options[0] : 'Option 1'),
+          explanation: q.explanation || '',
+        }));
+        setQuestions(formattedQuestions);
+      }
+
+      toast.success(quizToEdit ? 'Quiz updated with AI!' : 'Quiz questions generated with AI!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to generate quiz with AI');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (quizToEdit) {
@@ -223,9 +263,48 @@ export const QuizEditorModal: React.FC<QuizEditorModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-6 mt-4">
           {/* Quiz Settings */}
           <div className="space-y-4 p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20">
-            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400" /> Quiz Settings
-            </h3>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-400" /> Quiz Settings
+              </h3>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-muted-foreground font-medium">Style:</span>
+                <select
+                  value={aiStyle}
+                  onChange={(e) => setAiStyle(e.target.value)}
+                  className="h-8 px-2 text-[11px] font-semibold rounded-lg bg-card border border-amber-500/30 text-foreground focus:outline-none focus:ring-1 focus:ring-amber-500"
+                >
+                  <option value="gamified">🎮 Boss Battle & Lore</option>
+                  <option value="professional">💼 Technical Evaluation</option>
+                  <option value="tutorial">🛠️ Step-by-Step Practice</option>
+                  <option value="concise">⚡ Rapid Check</option>
+                </select>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleAIGenerateQuiz}
+                  disabled={aiLoading}
+                  className="h-8 text-xs font-semibold gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md shadow-amber-500/20"
+                >
+                  {aiLoading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Generating Quiz...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Bot className="w-3.5 h-3.5" />
+                      <span>Generate / Update Quiz with AI</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Provide Title and Description, then click <strong>Generate / Update Quiz with AI</strong> to automatically create questions, options, and explanations.
+            </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5 sm:col-span-2">

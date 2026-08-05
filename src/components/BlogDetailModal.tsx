@@ -6,7 +6,7 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { BlogData, User } from '../types';
-import { Calendar, User as UserIcon, Globe, Lock, Edit3, Trash2, ShieldCheck, Tag } from 'lucide-react';
+import { Calendar, User as UserIcon, Globe, Lock, Edit3, Trash2, ShieldCheck, Tag, Video } from 'lucide-react';
 import { format } from 'date-fns';
 
 interface BlogDetailModalProps {
@@ -37,7 +37,7 @@ export const BlogDetailModal: React.FC<BlogDetailModalProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl border-border/40 bg-background/95 backdrop-blur-xl shadow-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="space-y-3 pb-3 border-b border-border/50">
+        <DialogHeader className="space-y-3 pb-3 border-b border-border/50 pr-10">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Badge variant={blog.is_public ? 'outline' : 'secondary'} className="text-[11px] gap-1 px-2.5 py-0.5">
@@ -52,7 +52,7 @@ export const BlogDetailModal: React.FC<BlogDetailModalProps> = ({
             </div>
 
             {canModify && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2.5 mr-4">
                 <Button
                   size="sm"
                   variant="outline"
@@ -146,6 +146,43 @@ export const BlogDetailModal: React.FC<BlogDetailModalProps> = ({
                   {children}
                 </pre>
               ),
+              a: ({ node, href, children, ...props }) => {
+                const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+                const match = href ? href.match(regExp) : null;
+                const ytUrl = (match && match[2] && match[2].length === 11) ? `https://www.youtube.com/embed/${match[2]}` : (href?.includes('youtube.com/embed/') ? href : null);
+
+                if (ytUrl) {
+                  return (
+                    <div className="my-4 p-4 rounded-2xl border border-purple-500/30 bg-slate-950 space-y-3 max-w-full overflow-hidden">
+                      <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                        <span className="font-bold text-purple-300 flex items-center gap-1.5">
+                          <Video className="w-4 h-4 text-purple-400" /> Embedded YouTube Video: {children || 'Watch Video'}
+                        </span>
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-purple-300 hover:underline font-semibold text-[11px]"
+                        >
+                          🔗 Direct Link: {href}
+                        </a>
+                      </div>
+                      <iframe
+                        src={ytUrl}
+                        title={typeof children === 'string' ? children : 'YouTube Video'}
+                        className="w-full aspect-video rounded-xl bg-black border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                  );
+                }
+                return (
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-semibold" {...props}>
+                    {children}
+                  </a>
+                );
+              },
               blockquote: ({ node, ...props }) => (
                 <blockquote className="border-l-4 border-primary/60 pl-4 py-1 italic text-muted-foreground my-3" {...props} />
               ),
