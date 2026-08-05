@@ -4,7 +4,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
-import { BookOpen, Zap, Clock, User as UserIcon, PlayCircle, Sparkles, CheckCircle2, Search } from 'lucide-react';
+import { BookOpen, Zap, Clock, User as UserIcon, PlayCircle, Sparkles, CheckCircle2, Search, Plus } from 'lucide-react';
 import { Input } from './ui/input';
 
 interface CourseCatalogProps {
@@ -12,9 +12,10 @@ interface CourseCatalogProps {
   currentUser: User | null;
   onSelectCourse: (course: Course) => void;
   onOpenLogin: () => void;
+  onOpenNewCourse?: () => void;
 }
 
-export function CourseCatalog({ courses, currentUser, onSelectCourse, onOpenLogin }: CourseCatalogProps) {
+export function CourseCatalog({ courses, currentUser, onSelectCourse, onOpenLogin, onOpenNewCourse }: CourseCatalogProps) {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
@@ -48,14 +49,25 @@ export function CourseCatalog({ courses, currentUser, onSelectCourse, onOpenLogi
           ))}
         </div>
 
-        <div className="relative min-w-[240px]">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search LMS courses..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 text-xs rounded-xl bg-card border-border/60"
-          />
+        <div className="flex items-center gap-2.5">
+          <div className="relative min-w-[200px] flex-1 sm:flex-none">
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search LMS courses..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 h-9 text-xs rounded-xl bg-card border-border/60"
+            />
+          </div>
+
+          <Button
+            onClick={currentUser ? onOpenNewCourse : onOpenLogin}
+            size="sm"
+            className="h-9 text-xs font-semibold gap-1.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 text-white rounded-xl shadow-md hover:opacity-95 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Course</span>
+          </Button>
         </div>
       </div>
 

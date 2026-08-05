@@ -123,6 +123,37 @@ export async function fetchAuditLogs(): Promise<AuditLog[]> {
 
 // --- LMS API Calls ---
 
+export interface CreateCoursePayload {
+  title: string;
+  description: string;
+  category: string;
+  thumbnail_url?: string;
+  modules?: Array<{
+    title: string;
+    description?: string;
+    lessons?: Array<{
+      title: string;
+      content_type: 'TEXT' | 'VIDEO' | 'AUDIO' | 'HYBRID';
+      media_url?: string;
+      content_markdown?: string;
+      xp_reward?: number;
+      duration_minutes?: number;
+    }>;
+  }>;
+}
+
+export async function createCourse(payload: CreateCoursePayload): Promise<Course> {
+  const res = await fetch(`${API_BASE}/courses`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to create course');
+  return data;
+}
+
 export async function fetchCourses(): Promise<Course[]> {
   const res = await fetch(`${API_BASE}/courses`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch courses');

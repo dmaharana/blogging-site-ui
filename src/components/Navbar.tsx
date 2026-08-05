@@ -42,6 +42,7 @@ interface NavbarProps {
   userBadges?: UserBadge[];
   onOpenLogin: () => void;
   onOpenNewPost: () => void;
+  onOpenNewCourse?: () => void;
   onOpenMCPToken: () => void;
   onOpenAuditLogs: () => void;
   onLogout: () => void;
@@ -60,6 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   userBadges = [],
   onOpenLogin,
   onOpenNewPost,
+  onOpenNewCourse,
   onOpenMCPToken,
   onOpenAuditLogs,
   onLogout,
@@ -195,15 +197,26 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="hidden md:inline">MCP Token</span>
               </Button>
 
-              {/* Create Post Button */}
-              <Button
-                size="sm"
-                className="h-9 text-xs font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl shadow-md"
-                onClick={onOpenNewPost}
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">New Post</span>
-              </Button>
+              {/* Create Post / Course Button */}
+              {activeTab === 'lms' ? (
+                <Button
+                  size="sm"
+                  className="h-9 text-xs font-semibold gap-1.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 text-white rounded-xl shadow-md hover:opacity-95"
+                  onClick={onOpenNewCourse}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline">New Course</span>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  className="h-9 text-xs font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl shadow-md"
+                  onClick={onOpenNewPost}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline">New Post</span>
+                </Button>
+              )}
 
               {/* User Dropdown */}
               <DropdownMenu>

@@ -4,6 +4,7 @@ import { BlogCard } from './components/BlogCard';
 import { BlogListItem } from './components/BlogListItem';
 import { LoginModal } from './components/LoginModal';
 import { BlogEditorModal } from './components/BlogEditorModal';
+import { CourseEditorModal } from './components/CourseEditorModal';
 import { BlogDetailModal } from './components/BlogDetailModal';
 import { MCPTokenModal } from './components/MCPTokenModal';
 import { AuditLogsModal } from './components/AuditLogsModal';
@@ -60,6 +61,7 @@ export function App() {
   // Modals state
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [editorModalOpen, setEditorModalOpen] = useState(false);
+  const [courseModalOpen, setCourseModalOpen] = useState(false);
   const [blogToEdit, setBlogToEdit] = useState<BlogData | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [blogToView, setBlogToView] = useState<BlogData | null>(null);
@@ -144,6 +146,14 @@ export function App() {
     setEditorModalOpen(true);
   };
 
+  const handleOpenNewCourse = () => {
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setCourseModalOpen(true);
+  };
+
   const handleOpenEditPost = (blog: BlogData) => {
     setBlogToEdit(blog);
     setEditorModalOpen(true);
@@ -186,6 +196,7 @@ export function App() {
         userBadges={userBadges}
         onOpenLogin={() => setLoginModalOpen(true)}
         onOpenNewPost={handleOpenNewPost}
+        onOpenNewCourse={handleOpenNewCourse}
         onOpenMCPToken={() => setMcpModalOpen(true)}
         onOpenAuditLogs={() => setAuditModalOpen(true)}
         onLogout={handleLogout}
@@ -275,6 +286,7 @@ export function App() {
               currentUser={currentUser}
               onSelectCourse={(course) => setSelectedCourse(course)}
               onOpenLogin={() => setLoginModalOpen(true)}
+              onOpenNewCourse={handleOpenNewCourse}
             />
           )
         )}
@@ -298,76 +310,55 @@ export function App() {
                 size="sm"
                 className="h-8 text-xs gap-1.5 border-border/60"
                 onClick={loadBlogs}
-                disabled={loadingBlogs}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingBlogs ? 'animate-spin' : ''}`} /> Refresh
               </Button>
             </div>
 
-            {loadingBlogs && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 py-8">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="h-56 rounded-2xl bg-muted/40 animate-pulse border border-border/40" />
+            {loadingBlogs ? (
+              <div className="text-center py-12 text-muted-foreground text-xs animate-pulse">
+                Loading engineering blog posts...
+              </div>
+            ) : blogs.length === 0 ? (
+              <div className="text-center py-16 p-6 rounded-3xl border border-dashed border-border/60 bg-muted/20 space-y-3">
+                <p className="text-sm font-semibold text-muted-foreground">No blog posts found.</p>
+                <Button size="sm" onClick={handleOpenNewPost} className="text-xs rounded-xl gap-1.5">
+                  <Plus className="w-4 h-4" /> Create First Post
+                </Button>
+              </div>
+            ) : viewMode === 'grid' ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {blogs.map((blog) => (
+                  <BlogCard
+                    key={blog.id}
+                    blog={blog}
+                    currentUser={currentUser}
+                    onView={handleOpenViewPost}
+                    onEdit={handleOpenEditPost}
+                    onDelete={handleDeletePost}
+                  />
                 ))}
               </div>
-            )}
-
-            {!loadingBlogs && blogs.length === 0 && (
-              <div className="text-center py-16 px-4 rounded-3xl border border-dashed border-border/60 bg-muted/20 space-y-4 max-w-md mx-auto">
-                <Search className="w-8 h-8 mx-auto text-muted-foreground" />
-                <h4 className="text-lg font-bold text-foreground">No Blog Posts Found</h4>
-                {currentUser && (
-                  <Button size="sm" className="text-xs font-semibold gap-1.5 mt-2" onClick={handleOpenNewPost}>
-                    <Plus className="w-4 h-4" /> Create First Blog Post
-                  </Button>
-                )}
+            ) : (
+              <div className="space-y-4">
+                {blogs.map((blog) => (
+                  <BlogListItem
+                    key={blog.id}
+                    blog={blog}
+                    currentUser={currentUser}
+                    onView={handleOpenViewPost}
+                    onEdit={handleOpenEditPost}
+                    onDelete={handleDeletePost}
+                  />
+                ))}
               </div>
-            )}
-
-            {!loadingBlogs && blogs.length > 0 && (
-              viewMode === 'grid' ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {blogs.map((blog) => (
-                    <BlogCard
-                      key={blog.id}
-                      blog={blog}
-                      currentUser={currentUser}
-                      onView={handleOpenViewPost}
-                      onEdit={handleOpenEditPost}
-                      onDelete={handleDeletePost}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {blogs.map((blog) => (
-                    <BlogListItem
-                      key={blog.id}
-                      blog={blog}
-                      currentUser={currentUser}
-                      onView={handleOpenViewPost}
-                      onEdit={handleOpenEditPost}
-                      onDelete={handleDeletePost}
-                    />
-                  ))}
-                </div>
-              )
             )}
           </div>
         )}
 
-        {/* Tab 3: Learning History & Gamification Dashboard */}
-        {activeTab === 'history' && (
-          currentUser ? (
-            <LearningHistory />
-          ) : (
-            <div className="text-center py-16 space-y-4">
-              <h3 className="text-xl font-bold">Please Sign In to View Your Learning History</h3>
-              <Button onClick={() => setLoginModalOpen(true)} className="gap-2">
-                <LogIn className="w-4 h-4" /> Sign In
-              </Button>
-            </div>
-          )
+        {/* Tab 3: History & Badges */}
+        {activeTab === 'history' && currentUser && (
+          <LearningHistory />
         )}
       </main>
 
@@ -395,6 +386,12 @@ export function App() {
         onOpenChange={setEditorModalOpen}
         blogToEdit={blogToEdit}
         onSuccess={loadBlogs}
+      />
+
+      <CourseEditorModal
+        open={courseModalOpen}
+        onOpenChange={setCourseModalOpen}
+        onSuccess={loadCourses}
       />
 
       <BlogDetailModal
