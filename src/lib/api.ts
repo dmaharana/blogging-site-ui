@@ -188,10 +188,75 @@ export async function completeLesson(lessonId: string): Promise<LessonCompleteRe
   return data;
 }
 
+export interface QuizSummary extends Quiz {
+  question_count?: number;
+  has_passed?: boolean;
+  highest_score?: number;
+}
+
+export async function fetchQuizzes(): Promise<QuizSummary[]> {
+  const res = await fetch(`${API_BASE}/quizzes`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch quizzes');
+  return await res.json();
+}
+
 export async function fetchQuiz(quizId: string): Promise<Quiz> {
   const res = await fetch(`${API_BASE}/quizzes/${quizId}`, { credentials: 'include' });
   if (!res.ok) throw new Error('Failed to fetch quiz');
   return await res.json();
+}
+
+export interface QuizQuestionPayload {
+  order?: number;
+  prompt: string;
+  question_type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'ORDERING';
+  options: string[];
+  correct_answer: string;
+  explanation?: string;
+}
+
+export interface CreateQuizPayload {
+  course_id: string;
+  module_id: string;
+  title: string;
+  description?: string;
+  passing_score?: number;
+  xp_reward?: number;
+  questions: QuizQuestionPayload[];
+}
+
+export async function createQuiz(payload: CreateQuizPayload): Promise<Quiz> {
+  const res = await fetch(`${API_BASE}/quizzes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to create quiz');
+  return data;
+}
+
+export async function updateQuiz(quizId: string, payload: Partial<CreateQuizPayload>): Promise<Quiz> {
+  const res = await fetch(`${API_BASE}/quizzes/${quizId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to update quiz');
+  return data;
+}
+
+export async function deleteQuiz(quizId: string): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/quizzes/${quizId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to delete quiz');
+  return data.success;
 }
 
 export async function submitQuiz(quizId: string, answers: Record<string, string>): Promise<QuizSubmissionResponse> {

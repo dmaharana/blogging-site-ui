@@ -5,16 +5,19 @@ import { BlogListItem } from './components/BlogListItem';
 import { LoginModal } from './components/LoginModal';
 import { BlogEditorModal } from './components/BlogEditorModal';
 import { CourseEditorModal } from './components/CourseEditorModal';
+import { QuizEditorModal } from './components/QuizEditorModal';
 import { BlogDetailModal } from './components/BlogDetailModal';
 import { MCPTokenModal } from './components/MCPTokenModal';
 import { AuditLogsModal } from './components/AuditLogsModal';
 import { CourseCatalog } from './components/CourseCatalog';
 import { CourseDetailView } from './components/CourseDetailView';
+import { QuizCatalog } from './components/QuizCatalog';
+import { GamifiedQuiz } from './components/GamifiedQuiz';
 import { LearningHistory } from './components/LearningHistory';
 import { Toaster } from './components/ui/sonner';
 import { Button } from './components/ui/button';
 import { Badge } from './components/ui/badge';
-import { BlogData, User, Course, UserBadge } from './types';
+import { BlogData, User, Course, Quiz, UserBadge } from './types';
 import {
   fetchCurrentUser,
   fetchBlogs,
@@ -22,6 +25,9 @@ import {
   logoutUser,
   fetchCourses,
   fetchGamificationData,
+  fetchQuizzes,
+  deleteQuiz,
+  QuizSummary,
 } from './lib/api';
 import {
   Sparkles,
@@ -44,8 +50,13 @@ export function App() {
   const [userBadges, setUserBadges] = useState<UserBadge[]>([]);
 
   // Navigation State
-  const [activeTab, setActiveTab] = useState<'lms' | 'blog' | 'history'>('lms');
+  const [activeTab, setActiveTab] = useState<'lms' | 'quiz' | 'blog' | 'history'>('lms');
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const [activeStandaloneQuiz, setActiveStandaloneQuiz] = useState<QuizSummary | null>(null);
+
+  // Standalone Quizzes State
+  const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
+  const [loadingQuizzes, setLoadingQuizzes] = useState(false);
 
   // Blogging State
   const [blogs, setBlogs] = useState<BlogData[]>([]);
@@ -62,6 +73,10 @@ export function App() {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [editorModalOpen, setEditorModalOpen] = useState(false);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
+  const [quizModalOpen, setQuizModalOpen] = useState(false);
+  const [quizTargetCourseId, setQuizTargetCourseId] = useState('');
+  const [quizTargetModuleId, setQuizTargetModuleId] = useState('');
+  const [quizToEdit, setQuizToEdit] = useState<Quiz | null>(null);
   const [blogToEdit, setBlogToEdit] = useState<BlogData | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [blogToView, setBlogToView] = useState<BlogData | null>(null);
@@ -105,6 +120,25 @@ export function App() {
   useEffect(() => {
     loadCourses();
   }, [currentUser]);
+
+  // Load quizzes
+  const loadQuizzes = async () => {
+    setLoadingQuizzes(true);
+    try {
+      const data = await fetchQuizzes();
+      setQuizzes(data);
+    } catch (err) {
+      toast.error('Failed to load quizzes');
+    } finally {
+      setLoadingQuizzes(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'quiz') {
+      loadQuizzes();
+    }
+  }, [activeTab, currentUser]);
 
   // Load blogs
   const loadBlogs = async () => {
@@ -154,6 +188,61 @@ export function App() {
     setCourseModalOpen(true);
   };
 
+  const handleOpenAddQuiz = (courseId: string, moduleId: string) => {
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setQuizTargetCourseId(courseId);
+    setQuizTargetModuleId(moduleId);
+    setQuizToEdit(null);
+    setQuizModalOpen(true);
+  };
+
+  const handleOpenEditQuiz = (courseId: string, moduleId: string, quiz: Quiz) => {
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setQuizTargetCourseId(courseId);
+    setQuizTargetModuleId(moduleId);
+    setQuizToEdit(quiz);
+    setQuizModalOpen(true);
+  };
+
+  const handleOpenNewStandaloneQuiz = () => {
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setQuizTargetCourseId('');
+    setQuizTargetModuleId('');
+    setQuizToEdit(null);
+    setQuizModalOpen(true);
+  };
+
+  const handleOpenEditStandaloneQuiz = (quiz: QuizSummary) => {
+    if (!currentUser) {
+      setLoginModalOpen(true);
+      return;
+    }
+    setQuizTargetCourseId(quiz.course_id || '');
+    setQuizTargetModuleId(quiz.module_id || '');
+    setQuizToEdit(quiz);
+    setQuizModalOpen(true);
+  };
+
+  const handleDeleteStandaloneQuiz = async (quizId: string) => {
+    if (!window.confirm('Are you sure you want to delete this quiz?')) return;
+    try {
+      await deleteQuiz(quizId);
+      toast.success('Quiz deleted successfully');
+      loadQuizzes();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete quiz');
+    }
+  };
+
   const handleOpenEditPost = (blog: BlogData) => {
     setBlogToEdit(blog);
     setEditorModalOpen(true);
@@ -186,6 +275,7 @@ export function App() {
         onTabChange={(tab) => {
           setActiveTab(tab);
           if (tab !== 'lms') setSelectedCourse(null);
+          if (tab !== 'quiz') setActiveStandaloneQuiz(null);
         }}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -197,6 +287,7 @@ export function App() {
         onOpenLogin={() => setLoginModalOpen(true)}
         onOpenNewPost={handleOpenNewPost}
         onOpenNewCourse={handleOpenNewCourse}
+        onOpenNewQuiz={handleOpenNewStandaloneQuiz}
         onOpenMCPToken={() => setMcpModalOpen(true)}
         onOpenAuditLogs={() => setAuditModalOpen(true)}
         onLogout={handleLogout}
@@ -279,6 +370,8 @@ export function App() {
                 setCurrentUser(updatedUser);
                 loadUserAndGamification();
               }}
+              onOpenAddQuiz={handleOpenAddQuiz}
+              onOpenEditQuiz={handleOpenEditQuiz}
             />
           ) : (
             <CourseCatalog
@@ -291,7 +384,40 @@ export function App() {
           )
         )}
 
-        {/* Tab 2: Blog Feed */}
+        {/* Tab 2: Quiz Arena (Standalone Quizzes) */}
+        {activeTab === 'quiz' && (
+          activeStandaloneQuiz ? (
+            <div className="space-y-4 max-w-4xl mx-auto">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveStandaloneQuiz(null)}
+                className="text-xs font-semibold gap-1.5 rounded-xl border border-border/50 hover:bg-card mb-2"
+              >
+                ← Back to Quiz Arena
+              </Button>
+              <GamifiedQuiz
+                quiz={activeStandaloneQuiz}
+                onQuizCompleted={() => {
+                  loadQuizzes();
+                  loadUserAndGamification();
+                }}
+              />
+            </div>
+          ) : (
+            <QuizCatalog
+              quizzes={quizzes}
+              currentUser={currentUser}
+              onSelectQuiz={(quiz) => setActiveStandaloneQuiz(quiz)}
+              onOpenLogin={() => setLoginModalOpen(true)}
+              onOpenNewQuiz={handleOpenNewStandaloneQuiz}
+              onOpenEditQuiz={handleOpenEditStandaloneQuiz}
+              onDeleteQuiz={handleDeleteStandaloneQuiz}
+            />
+          )
+        )}
+
+        {/* Tab 3: Blog Feed */}
         {activeTab === 'blog' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-border/40">
@@ -391,6 +517,15 @@ export function App() {
       <CourseEditorModal
         open={courseModalOpen}
         onOpenChange={setCourseModalOpen}
+        onSuccess={loadCourses}
+      />
+
+      <QuizEditorModal
+        open={quizModalOpen}
+        onOpenChange={setQuizModalOpen}
+        courseId={quizTargetCourseId}
+        moduleId={quizTargetModuleId}
+        quizToEdit={quizToEdit}
         onSuccess={loadCourses}
       />
 

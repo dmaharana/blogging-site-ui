@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Quiz, PublicQuestion, QuizSubmissionResponse } from '../types';
-import { submitQuiz } from '../lib/api';
+import { submitQuiz, fetchQuiz } from '../lib/api';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Badge } from './ui/badge';
@@ -29,6 +29,8 @@ interface GamifiedQuizProps {
 }
 
 export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
+  const [activeQuiz, setActiveQuiz] = useState<Quiz>(quiz);
+  const [loadingQuiz, setLoadingQuiz] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
   const [lives, setLives] = useState(3);
@@ -39,7 +41,25 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
   // Ordering question temporary drag/reorder state
   const [orderState, setOrderState] = useState<Record<string, string[]>>({});
 
-  const questions = quiz.questions || [];
+  useEffect(() => {
+    if (!quiz.questions || quiz.questions.length === 0 || !quiz.questions[0]?.options) {
+      setLoadingQuiz(true);
+      fetchQuiz(quiz.id)
+        .then((fetched) => {
+          if (fetched) {
+            setActiveQuiz(fetched);
+          }
+        })
+        .catch(() => {
+          toast.error('Failed to load quiz details');
+        })
+        .finally(() => setLoadingQuiz(false));
+    } else {
+      setActiveQuiz(quiz);
+    }
+  }, [quiz]);
+
+  const questions = activeQuiz.questions || [];
   const currentQuestion: PublicQuestion | undefined = questions[currentStep];
 
   const handleSelectAnswer = (questionId: string, answer: string) => {
@@ -112,7 +132,7 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
   // If Quiz Completed, show Summary Screen
   if (result) {
     return (
-      <Card className="border border-purple-500/30 bg-slate-950/90 shadow-2xl p-6 sm:p-8 rounded-3xl text-center space-y-6">
+      <Card className="border border-purple-500/30 bg-card/90 backdrop-blur-xl shadow-2xl p-6 sm:p-8 rounded-3xl text-center space-y-6">
         <div className="inline-flex p-4 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-400 mb-2">
           {result.passed ? <Trophy className="w-12 h-12 text-yellow-400 animate-bounce" /> : <XCircle className="w-12 h-12 text-rose-500" />}
         </div>
@@ -130,16 +150,16 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 max-w-lg mx-auto">
-          <div className="p-4 rounded-2xl bg-card border border-border/60">
-            <div className="text-xs text-muted-foreground">Score</div>
+          <div className="p-4 rounded-2xl bg-muted/40 border border-border/60">
+            <div className="text-xs text-muted-foreground font-medium">Score</div>
             <div className="text-2xl font-black text-purple-400">{result.score}%</div>
           </div>
-          <div className="p-4 rounded-2xl bg-card border border-border/60">
-            <div className="text-xs text-muted-foreground">XP Earned</div>
+          <div className="p-4 rounded-2xl bg-muted/40 border border-border/60">
+            <div className="text-xs text-muted-foreground font-medium">XP Earned</div>
             <div className="text-2xl font-black text-amber-400">+{result.earned_xp} XP</div>
           </div>
-          <div className="p-4 rounded-2xl bg-card border border-border/60 col-span-2 sm:col-span-1">
-            <div className="text-xs text-muted-foreground">User Level</div>
+          <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 col-span-2 sm:col-span-1">
+            <div className="text-xs text-muted-foreground font-medium">User Level</div>
             <div className="text-2xl font-black text-emerald-400">Lvl {result.level}</div>
           </div>
         </div>
@@ -152,11 +172,11 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
             </div>
             <div className="flex items-center justify-center gap-3 flex-wrap">
               {result.unlocked_badges.map((b) => (
-                <div key={b.id} className="flex items-center gap-2 bg-slate-900/80 px-3 py-1.5 rounded-xl border border-amber-500/40">
+                <div key={b.id} className="flex items-center gap-2 bg-card/90 px-3 py-1.5 rounded-xl border border-amber-500/40">
                   <span className="text-xl">{b.icon_url}</span>
                   <div className="text-left text-xs">
-                    <div className="font-bold text-amber-300">{b.name}</div>
-                    <div className="text-[10px] text-slate-400">{b.description}</div>
+                    <div className="font-bold text-amber-400">{b.name}</div>
+                    <div className="text-[10px] text-muted-foreground">{b.description}</div>
                   </div>
                 </div>
               ))}
@@ -175,8 +195,8 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
                   key={q.id}
                   className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
                     fb?.is_correct
-                      ? 'bg-emerald-950/20 border-emerald-500/30 text-emerald-200'
-                      : 'bg-rose-950/20 border-rose-500/30 text-rose-200'
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-foreground'
+                      : 'bg-rose-500/10 border-rose-500/30 text-foreground'
                   }`}
                 >
                   <div className="flex items-center justify-between font-bold">
@@ -190,7 +210,7 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
                     )}
                   </div>
                   {!fb?.is_correct && (
-                    <div className="text-[11px] text-slate-300 mt-1">
+                    <div className="text-[11px] text-muted-foreground mt-1">
                       <span className="font-semibold text-emerald-400">Correct Answer: </span>
                       {fb?.correct_answer}
                     </div>
@@ -215,26 +235,42 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
     );
   }
 
-  if (!currentQuestion) return null;
+  if (loadingQuiz) {
+    return (
+      <Card className="border border-purple-500/30 bg-card/90 backdrop-blur-xl shadow-2xl p-12 rounded-3xl text-center">
+        <p className="text-sm font-semibold text-muted-foreground animate-pulse">Loading quiz questions...</p>
+      </Card>
+    );
+  }
+
+  if (!currentQuestion || questions.length === 0) {
+    return (
+      <Card className="border border-purple-500/30 bg-card/90 backdrop-blur-xl shadow-2xl p-12 rounded-3xl text-center space-y-3">
+        <HelpCircle className="w-10 h-10 text-muted-foreground mx-auto" />
+        <h4 className="text-base font-bold text-foreground">No Questions Found</h4>
+        <p className="text-xs text-muted-foreground">This quiz does not have any active questions yet.</p>
+      </Card>
+    );
+  }
 
   const currentOptions =
-    currentQuestion.question_type === 'ORDERING'
+    (currentQuestion.question_type === 'ORDERING'
       ? orderState[currentQuestion.id] || currentQuestion.options
-      : currentQuestion.options;
+      : currentQuestion.options) || [];
 
   const isAnswered = !!userAnswers[currentQuestion.id];
   const progressPercent = Math.round(((currentStep + 1) / questions.length) * 100);
 
   return (
-    <Card className="border border-purple-500/30 bg-slate-950/90 shadow-2xl rounded-3xl overflow-hidden">
+    <Card className="border border-purple-500/30 bg-card/90 backdrop-blur-xl shadow-2xl rounded-3xl overflow-hidden">
       {/* Header Gamification Bar */}
-      <CardHeader className="bg-slate-900/60 border-b border-border/40 p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <CardHeader className="bg-muted/40 border-b border-border/40 p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="border-purple-500/40 text-purple-300 text-xs px-2.5 py-0.5">
+            <Badge variant="outline" className="border-purple-500/40 text-purple-400 font-bold text-xs px-2.5 py-0.5">
               Question {currentStep + 1} of {questions.length}
             </Badge>
-            <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs px-2.5 py-0.5">
+            <Badge className="bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 text-xs px-2.5 py-0.5">
               +{quiz.xp_reward} XP Reward
             </Badge>
           </div>
@@ -248,7 +284,7 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
               <Heart
                 key={heart}
                 className={`w-4 h-4 ${
-                  heart <= lives ? 'text-rose-500 fill-rose-500 animate-pulse' : 'text-slate-700'
+                  heart <= lives ? 'text-rose-500 fill-rose-500 animate-pulse' : 'text-muted-foreground/30'
                 }`}
               />
             ))}
@@ -263,7 +299,7 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
 
       <CardContent className="p-6 sm:p-8 space-y-6">
         {/* Quiz Progress Bar */}
-        <Progress value={progressPercent} className="h-2 bg-slate-800" />
+        <Progress value={progressPercent} className="h-2 bg-muted/60" />
 
         {/* Question Prompt */}
         <AnimatePresence mode="wait">
@@ -289,16 +325,16 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
                     <button
                       key={i}
                       onClick={() => handleSelectAnswer(currentQuestion.id, opt)}
-                      className={`p-4 rounded-2xl border text-left font-medium text-xs sm:text-sm transition-all flex items-center justify-between ${
+                      className={`p-4 rounded-2xl border text-left font-semibold text-xs sm:text-sm transition-all flex items-center justify-between ${
                         isSelected
-                          ? 'bg-purple-600/20 border-purple-500 text-purple-200 ring-2 ring-purple-500/40 shadow-lg shadow-purple-500/10'
-                          : 'bg-card/70 border-border/60 text-muted-foreground hover:border-purple-500/40 hover:text-foreground'
+                          ? 'bg-purple-600/20 border-purple-500 text-purple-300 ring-2 ring-purple-500/40 shadow-lg shadow-purple-500/10 font-bold'
+                          : 'bg-muted/30 border-border/70 text-foreground hover:bg-purple-500/10 hover:border-purple-500/40'
                       }`}
                     >
                       <span>{opt}</span>
                       <div
                         className={`w-5 h-5 rounded-full border flex items-center justify-center text-[10px] font-bold ${
-                          isSelected ? 'bg-purple-600 border-purple-400 text-white' : 'border-slate-700'
+                          isSelected ? 'bg-purple-600 border-purple-400 text-white' : 'border-border/80 bg-card text-muted-foreground'
                         }`}
                       >
                         {isSelected ? '✓' : String.fromCharCode(65 + i)}
@@ -318,10 +354,10 @@ export function GamifiedQuiz({ quiz, onQuizCompleted }: GamifiedQuizProps) {
                 {currentOptions.map((item, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between p-3.5 rounded-2xl bg-card border border-purple-500/30 text-xs sm:text-sm font-medium"
+                    className="flex items-center justify-between p-3.5 rounded-2xl bg-muted/40 border border-purple-500/30 text-xs sm:text-sm font-semibold text-foreground"
                   >
                     <span className="flex items-center gap-2">
-                      <Badge variant="outline" className="w-6 h-6 rounded-full p-0 flex items-center justify-center text-[10px]">
+                      <Badge variant="outline" className="w-6 h-6 rounded-full p-0 flex items-center justify-center text-[10px] border-purple-500/40 text-purple-400">
                         {idx + 1}
                       </Badge>
                       {item}

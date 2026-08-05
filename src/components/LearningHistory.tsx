@@ -88,7 +88,7 @@ export function LearningHistory() {
             <Award className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-2xl font-black text-emerald-400 mt-1">
-            {data.user_badges ? data.user_badges.length : 0} / {data.all_badges ? data.all_badges.length : 0}
+            {(data.user_badges || []).length} / {(data.all_badges || []).length}
           </div>
           <p className="text-[10px] text-muted-foreground mt-1">Achievements earned</p>
         </Card>
@@ -98,7 +98,7 @@ export function LearningHistory() {
             <span>Quiz Attempts</span>
             <HelpCircle className="w-4 h-4 text-blue-400" />
           </div>
-          <div className="text-2xl font-black text-blue-400 mt-1">{quizAttempts.length}</div>
+          <div className="text-2xl font-black text-blue-400 mt-1">{(quizAttempts || []).length}</div>
           <p className="text-[10px] text-muted-foreground mt-1">Completed evaluations</p>
         </Card>
       </div>
@@ -115,8 +115,8 @@ export function LearningHistory() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {data.all_badges.map((b) => {
-            const userBadge = data.user_badges.find((ub) => ub.badge_id === b.id);
+          {(data.all_badges || []).map((b) => {
+            const userBadge = (data.user_badges || []).find((ub) => ub.badge_id === b.id);
             const isUnlocked = !!userBadge;
             return (
               <div
@@ -152,13 +152,13 @@ export function LearningHistory() {
           <p className="text-xs text-muted-foreground">Detailed record of completed lessons, quiz submissions, and XP rewards.</p>
         </div>
 
-        {data.learning_history.length === 0 ? (
+        {(!data.learning_history || data.learning_history.length === 0) ? (
           <div className="text-center py-10 text-xs text-muted-foreground">
             No activity logged yet. Complete a lesson or quiz to see your timeline!
           </div>
         ) : (
           <div className="relative border-l-2 border-purple-500/30 ml-4 space-y-6">
-            {data.learning_history.map((log) => (
+            {(data.learning_history || []).map((log) => (
               <div key={log.id} className="relative pl-6 space-y-1">
                 <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-slate-950 border-2 border-purple-400 flex items-center justify-center">
                   <div className="w-1.5 h-1.5 rounded-full bg-purple-400" />

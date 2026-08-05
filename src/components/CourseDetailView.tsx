@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Course, Lesson, Quiz, Enrollment, User, LessonCompleteResponse } from '../types';
-import { fetchCourseDetail, enrollCourse } from '../lib/api';
+import { fetchCourseDetail, enrollCourse, deleteQuiz } from '../lib/api';
 import { RichMediaViewer } from './RichMediaViewer';
 import { GamifiedQuiz } from './GamifiedQuiz';
 import { Button } from './ui/button';
@@ -21,6 +21,9 @@ import {
   Zap,
   User as UserIcon,
   Award,
+  Edit3,
+  Trash2,
+  Plus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -30,6 +33,8 @@ interface CourseDetailViewProps {
   onBack: () => void;
   onOpenLogin: () => void;
   onUserUpdate?: (user: User) => void;
+  onOpenAddQuiz?: (courseId: string, moduleId: string) => void;
+  onOpenEditQuiz?: (courseId: string, moduleId: string, quiz: Quiz) => void;
 }
 
 export function CourseDetailView({
@@ -38,6 +43,8 @@ export function CourseDetailView({
   onBack,
   onOpenLogin,
   onUserUpdate,
+  onOpenAddQuiz,
+  onOpenEditQuiz,
 }: CourseDetailViewProps) {
   const [course, setCourse] = useState<Course | null>(null);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
@@ -100,6 +107,20 @@ export function CourseDetailView({
       onUserUpdate(res.user);
     }
     loadData();
+  };
+
+  const handleDeleteQuiz = async (quizId: string) => {
+    if (!window.confirm('Are you sure you want to delete this quiz?')) return;
+    try {
+      await deleteQuiz(quizId);
+      toast.success('Quiz deleted successfully');
+      if (activeQuiz?.id === quizId) {
+        setActiveQuiz(null);
+      }
+      loadData();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete quiz');
+    }
   };
 
   if (loading) {
@@ -242,26 +263,72 @@ export function CourseDetailView({
                   })}
 
                   {/* Module Quiz */}
-                  {mod.quiz && (
-                    <button
-                      onClick={() => {
-                        setActiveLesson(null);
-                        setActiveQuiz(mod.quiz || null);
-                      }}
-                      className={`w-full p-3 rounded-xl text-left text-xs font-bold transition-all flex items-center justify-between mt-2 ${
-                        activeQuiz?.id === mod.quiz.id
-                          ? 'bg-amber-500/20 border border-amber-500/50 text-amber-200'
-                          : 'bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <HelpCircle className="w-4 h-4 text-amber-400" />
-                        <span>{mod.quiz.title}</span>
-                      </div>
-                      <Badge className="bg-amber-500 text-slate-950 text-[10px] font-black">
-                        Quiz (+{mod.quiz.xp_reward} XP)
-                      </Badge>
-                    </button>
+                  {mod.quiz ? (
+                    <div className="flex items-center gap-1 mt-2">
+                      <button
+                        onClick={() => {
+                          setActiveLesson(null);
+                          setActiveQuiz(mod.quiz || null);
+                        }}
+                        className={`flex-1 p-3 rounded-xl text-left text-xs font-bold transition-all flex items-center justify-between ${
+                          activeQuiz?.id === mod.quiz.id
+                            ? 'bg-amber-500/20 border border-amber-500/50 text-amber-200'
+                            : 'bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 pr-2">
+                          <HelpCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span className="truncate">{mod.quiz.title}</span>
+                        </div>
+                        <Badge className="bg-amber-500 text-slate-950 text-[10px] font-black shrink-0">
+                          Quiz (+{mod.quiz.xp_reward} XP)
+                        </Badge>
+                      </button>
+
+                      {currentUser && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-amber-400 hover:bg-amber-500/20 rounded-lg"
+                            title="Edit Quiz"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (course && mod.quiz) {
+                                onOpenEditQuiz?.(course.id, mod.id, mod.quiz);
+                              }
+                            }}
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive hover:bg-destructive/20 rounded-lg"
+                            title="Delete Quiz"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (mod.quiz) {
+                                handleDeleteQuiz(mod.quiz.id);
+                              }
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    currentUser && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full h-8 text-xs font-semibold gap-1.5 border-dashed border-amber-500/40 text-amber-300 hover:bg-amber-500/10 rounded-xl mt-2"
+                        onClick={() => course && onOpenAddQuiz?.(course.id, mod.id)}
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Quiz to Module
+                      </Button>
+                    )
                   )}
                 </CardContent>
               </Card>

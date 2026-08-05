@@ -27,12 +27,13 @@ import {
   GraduationCap,
   FileText,
   History,
+  HelpCircle,
 } from 'lucide-react';
 
 interface NavbarProps {
   currentUser: User | null;
-  activeTab: 'lms' | 'blog' | 'history';
-  onTabChange: (tab: 'lms' | 'blog' | 'history') => void;
+  activeTab: 'lms' | 'quiz' | 'blog' | 'history';
+  onTabChange: (tab: 'lms' | 'quiz' | 'blog' | 'history') => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   viewMode: 'grid' | 'list';
@@ -43,6 +44,7 @@ interface NavbarProps {
   onOpenLogin: () => void;
   onOpenNewPost: () => void;
   onOpenNewCourse?: () => void;
+  onOpenNewQuiz?: () => void;
   onOpenMCPToken: () => void;
   onOpenAuditLogs: () => void;
   onLogout: () => void;
@@ -62,6 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenLogin,
   onOpenNewPost,
   onOpenNewCourse,
+  onOpenNewQuiz,
   onOpenMCPToken,
   onOpenAuditLogs,
   onLogout,
@@ -96,6 +99,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <GraduationCap className="w-3.5 h-3.5" /> LMS Courses
+            </button>
+
+            <button
+              onClick={() => onTabChange('quiz')}
+              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'quiz'
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black shadow-md'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <HelpCircle className="w-3.5 h-3.5" /> Quiz Arena
             </button>
 
             <button
@@ -197,7 +211,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="hidden md:inline">MCP Token</span>
               </Button>
 
-              {/* Create Post / Course Button */}
+              {/* Create Post / Course / Quiz Button */}
               {activeTab === 'lms' ? (
                 <Button
                   size="sm"
@@ -206,6 +220,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline">New Course</span>
+                </Button>
+              ) : activeTab === 'quiz' ? (
+                <Button
+                  size="sm"
+                  className="h-9 text-xs font-bold gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 rounded-xl shadow-md hover:opacity-95"
+                  onClick={onOpenNewQuiz}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline">New Quiz</span>
                 </Button>
               ) : (
                 <Button
